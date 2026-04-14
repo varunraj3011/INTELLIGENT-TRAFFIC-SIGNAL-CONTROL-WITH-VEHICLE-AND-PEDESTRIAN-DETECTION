@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>INTELLIGENT TRAFFIC SIGNAL CONTROL WITH VEHICLE AND PEDESTRIAN DETECTION </title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap');
+
+  :root {
+    --bg:      #0a0c0f;
+    --surface: #111418;
+    --card:    #161b22;
+    --border:  #30363d;
+    --accent:  #00e5a0;
+    --accent2: #ff6b35;
+    --accent3: #7c84ff;
+    --text:    #e6edf3;
+    --muted:   #8b949e;
+    --red:     #ff4444;
+    --yellow:  #ffd700;
+    --green:   #00e576;
+    --blue:    #58a6ff;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ── Header ── */
+  header {
+    background: linear-gradient(135deg, #0d1117 0%, #161b22 50%, #0d1117 100%);
+    border-bottom: 2px solid var(--accent);
+    padding: 40px 48px 32px;
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 300px; height: 300px;
+    background: radial-gradient(circle, rgba(0,229,160,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  header h1 {
+    font-size: 2.2rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: var(--accent);
+    text-shadow: 0 0 30px rgba(0,229,160,0.4);
+  }
+  header p {
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    margin-top: 6px;
+  }
+
+  /* ── Layout ── */
+  .container { max-width: 1400px; margin: 0 auto; padding: 32px 48px 64px; }
+
+  h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--accent);
+    border-left: 3px solid var(--accent);
+    padding-left: 12px;
+    margin: 40px 0 16px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  h3 {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--accent2);
+    margin: 20px 0 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+
+  /* ── Tables ── */
+  .tbl-wrap { overflow-x: auto; margin-bottom: 20px; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+  }
+  th {
+    background: #1c2128;
+    color: var(--accent);
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 2px solid var(--accent);
+    white-space: nowrap;
+    text-transform: uppercase;
+    font-size: 0.72rem;
+    letter-spacing: 1px;
+  }
+  td {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .chip-a { color: #ff9f43; }
+  .chip-b { color: #48dbfb; }
+
+  /* ── Signal badges ── */
+  .sig-red    { background:#3a0808; color:var(--red);    border:1px solid var(--red);    padding:2px 8px; border-radius:4px; }
+  .sig-yellow { background:#2a2500; color:var(--yellow); border:1px solid var(--yellow); padding:2px 8px; border-radius:4px; }
+  .sig-green  { background:#002a12; color:var(--green);  border:1px solid var(--green);  padding:2px 8px; border-radius:4px; }
+  .sig-ped    { background:#0a1a3a; color:var(--blue);   border:1px solid var(--blue);   padding:2px 8px; border-radius:4px; }
+
+  /* ── Bit map grid ── */
+  .bitgrid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+    margin: 12px 0;
+  }
+  .bit {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 4px;
+    text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+  }
+  .bit .num { font-size: 1.1rem; font-weight: 700; margin-bottom: 4px; }
+  .bit-red    { border-color: var(--red);    background: rgba(255,68,68,0.08); }
+  .bit-yellow { border-color: var(--yellow); background: rgba(255,215,0,0.08); }
+  .bit-green  { border-color: var(--green);  background: rgba(0,229,118,0.08); }
+  .bit-ped    { border-color: var(--blue);   background: rgba(88,166,255,0.08); }
+  .bit .num.red    { color: var(--red); }
+  .bit .num.yellow { color: var(--yellow); }
+  .bit .num.green  { color: var(--green); }
+  .bit .num.ped    { color: var(--blue); }
+
+  /* ── Schematic diagram ── */
+  .schematic-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    overflow-x: auto;
+  }
+  svg text { font-family: 'JetBrains Mono', monospace; }
+
+  /* ── Code block ── */
+  pre {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    overflow-x: auto;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    line-height: 1.7;
+    color: #c9d1d9;
+  }
+  .kw  { color: #ff7b72; }
+  .cm  { color: #8b949e; font-style: italic; }
+  .str { color: #a5d6ff; }
+  .num { color: #79c0ff; }
+  .fn  { color: #d2a8ff; }
+
+  /* ── 2-col layout ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media(max-width:900px){ .two-col { grid-template-columns:1fr; } }
+
+  /* ── System flow ── */
+  .flow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0;
+    margin: 20px 0;
+  }
+  .flow-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 18px;
+    text-align: center;
+    font-size: 0.82rem;
+    min-width: 110px;
+  }
+  .flow-arrow {
+    color: var(--accent);
+    font-size: 1.4rem;
+    padding: 0 6px;
+  }
+  .flow-box.active { border-color: var(--accent); box-shadow: 0 0 12px rgba(0,229,160,0.2); }
+
+  /* ── Note box ── */
+  .note {
+    background: rgba(0,229,160,0.05);
+    border: 1px solid rgba(0,229,160,0.3);
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-size: 0.85rem;
+    color: #c0ead8;
+    margin: 12px 0;
+  }
+  .warn {
+    background: rgba(255,107,53,0.06);
+    border: 1px solid rgba(255,107,53,0.3);
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-size: 0.85rem;
+    color: #ffc5a8;
+    margin: 12px 0;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🚦 Sytem Design</h1>
+  <p>ESP32 × 2  |  YOLO v8  |  74HC595 × 2  |  ESP-NOW  |  ThingSpeak  |  Full Documentation</p>
+</header>
+
+<div class="container">
+
+  <!-- ════════════════════════════════ SYSTEM OVERVIEW ══ -->
+  <h2>1 — System Architecture</h2>
+
+<div class="flow">
+  <img src="block diagram.png" alt="Flow Image">
+</div>
+
+  <!-- ════════════════════════════════ ESP32 #1 PINS ══ -->
+  <h2>2 — ESP32 #1 Pin Table (Traffic Controller)</h2>
+
+  <div class="tbl-wrap">
+    <table>
+      <tr><th>GPIO</th><th>Direction</th><th>Connected To</th><th>Notes</th></tr>
+      <tr><td>23</td><td>OUT</td><td>74HC595 SER (data)</td><td>Shift data input</td></tr>
+      <tr><td>18</td><td>OUT</td><td>74HC595 SRCLK (shift clock)</td><td>Shift clock</td></tr>
+      <tr><td>19</td><td>OUT</td><td>74HC595 RCLK (latch)</td><td>Latch / storage clock</td></tr>
+      <tr><td>21</td><td>I²C SDA</td><td>LCD 16×2 (0x27)</td><td>Wire.begin(21,22)</td></tr>
+      <tr><td>22</td><td>I²C SCL</td><td>LCD 16×2 (0x27)</td><td>Wire.begin(21,22)</td></tr>
+      <tr><td>27</td><td>OUT</td><td>Buzzer A</td><td>Pedestrian / alert</td></tr>
+      <tr><td>14</td><td>OUT</td><td>Buzzer B</td><td>Pedestrian / alert</td></tr>
+      <tr><td>34</td><td>IN</td><td>Button A (active LOW)</td><td>10 kΩ pull-up to 3.3V</td></tr>
+      <tr><td>35</td><td>IN</td><td>Button B (active LOW)</td><td>10 kΩ pull-up to 3.3V</td></tr>
+      <tr><td>TX0 (1)</td><td>Serial TX</td><td>Python PC (USB)</td><td>115200 baud</td></tr>
+      <tr><td>RX0 (3)</td><td>Serial RX</td><td>Python PC (USB)</td><td>115200 baud</td></tr>
+    </table>
+  </div>
+
+  <!-- ════════════════════════════════ ESP32 #2 PINS ══ -->
+  <h2>3 — ESP32 #2 Pin Table (Sensor Node)</h2>
+
+  <div class="tbl-wrap">
+    <table>
+      <tr><th>GPIO</th><th>Direction</th><th>Connected To</th><th>Notes</th></tr>
+      <tr><td>34</td><td>IN only</td><td>IR Sensor — NORTH</td><td>No pull-up/down (input-only pin)</td></tr>
+      <tr><td>35</td><td>IN only</td><td>IR Sensor — SOUTH</td><td>No pull-up/down</td></tr>
+      <tr><td>36</td><td>IN only</td><td>IR Sensor — WEST</td><td>No pull-up/down</td></tr>
+      <tr><td>39</td><td>IN only</td><td>IR Sensor — EAST</td><td>No pull-up/down</td></tr>
+      <tr><td>25</td><td>OUT</td><td>Ultrasonic TRIG — NORTH</td><td>HC-SR04</td></tr>
+      <tr><td>26</td><td>OUT</td><td>Ultrasonic TRIG — SOUTH</td><td>HC-SR04</td></tr>
+      <tr><td>27</td><td>OUT</td><td>Ultrasonic TRIG — WEST</td><td>HC-SR04</td></tr>
+      <tr><td>33</td><td>OUT</td><td>Ultrasonic TRIG — EAST</td><td>HC-SR04</td></tr>
+      <tr><td>18</td><td>IN</td><td>Ultrasonic ECHO — NORTH</td><td>Via 1kΩ + 2kΩ divider (5V→3.3V)</td></tr>
+      <tr><td>19</td><td>IN</td><td>Ultrasonic ECHO — SOUTH</td><td>Via 1kΩ + 2kΩ divider</td></tr>
+      <tr><td>21</td><td>IN</td><td>Ultrasonic ECHO — WEST</td><td>Via 1kΩ + 2kΩ divider</td></tr>
+      <tr><td>22</td><td>IN</td><td>Ultrasonic ECHO — EAST</td><td>Via 1kΩ + 2kΩ divider</td></tr>
+      <tr><td>32</td><td>OUT</td><td>Violation Buzzer</td><td>Red-light violation alert</td></tr>
+    </table>
+  </div>
+
+  <!-- ════════════════════════════════ 74HC595 BIT MAP ══ -->
+  <h2>4 — 74HC595 16-bit Output Map</h2>
+
+  <div class="card">
+    <div class="warn">⚠ CORE RULE: Only ONE lane can have its GREEN bit set at any time. All other lanes must have RED=1, GREEN=0, YELLOW=0.</div>
+
+    <h3>Chip A (first in chain) — Bits 0–7</h3>
+    <div class="bitgrid">
+      <div class="bit bit-red"><div class="num red">0</div>NORTH<br>RED</div>
+      <div class="bit bit-red"><div class="num red">1</div>SOUTH<br>RED</div>
+      <div class="bit bit-red"><div class="num red">2</div>WEST<br>RED</div>
+      <div class="bit bit-red"><div class="num red">3</div>EAST<br>RED</div>
+      <div class="bit bit-yellow"><div class="num yellow">4</div>NORTH<br>YEL</div>
+      <div class="bit bit-yellow"><div class="num yellow">5</div>SOUTH<br>YEL</div>
+      <div class="bit bit-yellow"><div class="num yellow">6</div>WEST<br>YEL</div>
+      <div class="bit bit-yellow"><div class="num yellow">7</div>EAST<br>YEL</div>
+    </div>
+
+    <h3>Chip B (second in chain) — Bits 8–15</h3>
+    <div class="bitgrid">
+      <div class="bit bit-green"><div class="num green">8</div>NORTH<br>GRN</div>
+      <div class="bit bit-green"><div class="num green">9</div>SOUTH<br>GRN</div>
+      <div class="bit bit-green"><div class="num green">10</div>WEST<br>GRN</div>
+      <div class="bit bit-green"><div class="num green">11</div>EAST<br>GRN</div>
+      <div class="bit bit-ped"><div class="num ped">12</div>NORTH<br>PED</div>
+      <div class="bit bit-ped"><div class="num ped">13</div>SOUTH<br>PED</div>
+      <div class="bit bit-ped"><div class="num ped">14</div>WEST<br>PED</div>
+      <div class="bit bit-ped"><div class="num ped">15</div>EAST<br>PED</div>
+    </div>
+
+    <h3>Signal State Examples</h3>
+    <div class="tbl-wrap">
+      <table>
+        <tr>
+          <th>State</th>
+          <th>Hex Value</th>
+          <th>Binary (bit15 … bit0)</th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>ALL RED</td>
+          <td>0x000F</td>
+          <td>0000 0000 0000 1111</td>
+          <td>Bits 0-3 set (all RED LEDs)</td>
+        </tr>
+        <tr>
+          <td>NORTH GREEN</td>
+          <td>0x010E</td>
+          <td>0000 0001 0000 1110</td>
+          <td>Bit8 (N-GRN) + bits 1,2,3 (S,W,E RED)</td>
+        </tr>
+        <tr>
+          <td>SOUTH GREEN</td>
+          <td>0x020D</td>
+          <td>0000 0010 0000 1101</td>
+          <td>Bit9 (S-GRN) + bits 0,2,3 (N,W,E RED)</td>
+        </tr>
+        <tr>
+          <td>WEST GREEN</td>
+          <td>0x040B</td>
+          <td>0000 0100 0000 1011</td>
+          <td>Bit10 (W-GRN) + bits 0,1,3 (N,S,E RED)</td>
+        </tr>
+        <tr>
+          <td>EAST GREEN</td>
+          <td>0x0807</td>
+          <td>0000 1000 0000 0111</td>
+          <td>Bit11 (E-GRN) + bits 0,1,2 (N,S,W RED)</td>
+        </tr>
+        <tr>
+          <td>NORTH YELLOW</td>
+          <td>0x001E</td>
+          <td>0000 0000 0001 1110</td>
+          <td>Bit4 (N-YEL) + bits 1,2,3 (S,W,E RED)</td>
+        </tr>
+        <tr>
+          <td>ALL PED</td>
+          <td>0xFF0F</td>
+          <td>1111 1111 0000 1111</td>
+          <td>Bits 12-15 (all PED) + bits 0-3 (all RED)</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════ SCHEMATIC ══ -->
+  <h2>5 — Circuit Schematic</h2>
+
+  <div class="schematic-wrap">
+    <svg viewBox="0 0 1200 900" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:1200px">
+      <defs>
+        <marker id="arr" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#00e5a0"/>
+        </marker>
+        <marker id="arr2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#7c84ff"/>
+        </marker>
+      </defs>
+
+      <!-- Background -->
+      <rect width="1200" height="900" fill="#0d1117"/>
+
+      <!-- ── ESP32 #1 ── -->
+      <rect x="20" y="40" width="160" height="280" rx="8" fill="#161b22" stroke="#00e5a0" stroke-width="2"/>
+      <text x="100" y="62" fill="#00e5a0" text-anchor="middle" font-size="11" font-weight="700">ESP32 #1</text>
+      <text x="100" y="76" fill="#8b949e" text-anchor="middle" font-size="9">Traffic Controller</text>
+      <!-- pins -->
+      <text x="28" y="100" fill="#c9d1d9" font-size="9">GPIO23 (SER) ●────</text>
+      <text x="28" y="116" fill="#c9d1d9" font-size="9">GPIO18 (SRCLK) ●──</text>
+      <text x="28" y="132" fill="#c9d1d9" font-size="9">GPIO19 (RCLK) ●───</text>
+      <text x="28" y="156" fill="#48dbfb" font-size="9">GPIO21 SDA ●──────</text>
+      <text x="28" y="170" fill="#48dbfb" font-size="9">GPIO22 SCL ●──────</text>
+      <text x="28" y="194" fill="#ffd700" font-size="9">GPIO27 Buzzer A ●─</text>
+      <text x="28" y="208" fill="#ffd700" font-size="9">GPIO14 Buzzer B ●─</text>
+      <text x="28" y="232" fill="#ff9f43" font-size="9">GPIO34 BTN A ●────</text>
+      <text x="28" y="246" fill="#ff9f43" font-size="9">GPIO35 BTN B ●────</text>
+      <text x="28" y="270" fill="#8b949e" font-size="9">TX → USB Serial</text>
+      <text x="28" y="284" fill="#8b949e" font-size="9">RX ← USB Serial</text>
+      <text x="28" y="305" fill="#ff6b6b" font-size="9">ESP-NOW Broadcast →</text>
+
+      <!-- ── 74HC595 Chip A ── -->
+      <rect x="280" y="40" width="140" height="200" rx="6" fill="#161b22" stroke="#ff9f43" stroke-width="2"/>
+      <text x="350" y="60" fill="#ff9f43" text-anchor="middle" font-size="11" font-weight="700">74HC595</text>
+      <text x="350" y="74" fill="#8b949e" text-anchor="middle" font-size="9">Chip A</text>
+      <text x="288" y="96" fill="#c9d1d9" font-size="9">SER ←</text>
+      <text x="288" y="110" fill="#c9d1d9" font-size="9">SRCLK ←</text>
+      <text x="288" y="124" fill="#c9d1d9" font-size="9">RCLK ←</text>
+      <text x="288" y="148" fill="#ff4444" font-size="9">QA → RED N</text>
+      <text x="288" y="162" fill="#ff4444" font-size="9">QB → RED S</text>
+      <text x="288" y="176" fill="#ff4444" font-size="9">QC → RED W</text>
+      <text x="288" y="190" fill="#ff4444" font-size="9">QD → RED E</text>
+      <text x="288" y="206" fill="#ffd700" font-size="9">QE → YEL N</text>
+      <text x="288" y="218" fill="#ffd700" font-size="9">QF → YEL S</text>
+      <text x="288" y="230" fill="#ffd700" font-size="9">QG → YEL W</text>
+      <text x="288" y="216" fill="#ffd700" font-size="8">QH → YEL E (daisy QH'→)</text>
+
+      <!-- ── 74HC595 Chip B ── -->
+      <rect x="280" y="280" width="140" height="200" rx="6" fill="#161b22" stroke="#48dbfb" stroke-width="2"/>
+      <text x="350" y="300" fill="#48dbfb" text-anchor="middle" font-size="11" font-weight="700">74HC595</text>
+      <text x="350" y="314" fill="#8b949e" text-anchor="middle" font-size="9">Chip B (daisy)</text>
+      <text x="288" y="336" fill="#c9d1d9" font-size="9">SER ← QH' Chip A</text>
+      <text x="288" y="360" fill="#00e576" font-size="9">QA → GRN N</text>
+      <text x="288" y="374" fill="#00e576" font-size="9">QB → GRN S</text>
+      <text x="288" y="388" fill="#00e576" font-size="9">QC → GRN W</text>
+      <text x="288" y="402" fill="#00e576" font-size="9">QD → GRN E</text>
+      <text x="288" y="416" fill="#58a6ff" font-size="9">QE → PED N</text>
+      <text x="288" y="430" fill="#58a6ff" font-size="9">QF → PED S</text>
+      <text x="288" y="444" fill="#58a6ff" font-size="9">QG → PED W</text>
+      <text x="288" y="458" fill="#58a6ff" font-size="9">QH → PED E</text>
+
+      <!-- ── LED array (right of chips) ── -->
+      <rect x="480" y="40" width="120" height="440" rx="6" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+      <text x="540" y="60" fill="#8b949e" text-anchor="middle" font-size="10" font-weight="700">LED Array</text>
+      <text x="540" y="76" fill="#8b949e" text-anchor="middle" font-size="8">(330Ω each)</text>
+      <!-- RED -->
+      <circle cx="505" cy="96"  r="7" fill="#ff4444" opacity="0.9"/>
+      <circle cx="505" cy="112" r="7" fill="#ff4444" opacity="0.9"/>
+      <circle cx="505" cy="128" r="7" fill="#ff4444" opacity="0.9"/>
+      <circle cx="505" cy="144" r="7" fill="#ff4444" opacity="0.9"/>
+      <text x="518" y="100" fill="#ff4444" font-size="9">RED N</text>
+      <text x="518" y="116" fill="#ff4444" font-size="9">RED S</text>
+      <text x="518" y="132" fill="#ff4444" font-size="9">RED W</text>
+      <text x="518" y="148" fill="#ff4444" font-size="9">RED E</text>
+      <!-- YELLOW -->
+      <circle cx="505" cy="176" r="7" fill="#ffd700" opacity="0.9"/>
+      <circle cx="505" cy="192" r="7" fill="#ffd700" opacity="0.9"/>
+      <circle cx="505" cy="208" r="7" fill="#ffd700" opacity="0.9"/>
+      <circle cx="505" cy="224" r="7" fill="#ffd700" opacity="0.9"/>
+      <text x="518" y="180" fill="#ffd700" font-size="9">YEL N</text>
+      <text x="518" y="196" fill="#ffd700" font-size="9">YEL S</text>
+      <text x="518" y="212" fill="#ffd700" font-size="9">YEL W</text>
+      <text x="518" y="228" fill="#ffd700" font-size="9">YEL E</text>
+      <!-- GREEN -->
+      <circle cx="505" cy="256" r="7" fill="#00e576" opacity="0.9"/>
+      <circle cx="505" cy="272" r="7" fill="#00e576" opacity="0.9"/>
+      <circle cx="505" cy="288" r="7" fill="#00e576" opacity="0.9"/>
+      <circle cx="505" cy="304" r="7" fill="#00e576" opacity="0.9"/>
+      <text x="518" y="260" fill="#00e576" font-size="9">GRN N</text>
+      <text x="518" y="276" fill="#00e576" font-size="9">GRN S</text>
+      <text x="518" y="292" fill="#00e576" font-size="9">GRN W</text>
+      <text x="518" y="308" fill="#00e576" font-size="9">GRN E</text>
+      <!-- PED -->
+      <circle cx="505" cy="336" r="7" fill="#58a6ff" opacity="0.9"/>
+      <circle cx="505" cy="352" r="7" fill="#58a6ff" opacity="0.9"/>
+      <circle cx="505" cy="368" r="7" fill="#58a6ff" opacity="0.9"/>
+      <circle cx="505" cy="384" r="7" fill="#58a6ff" opacity="0.9"/>
+      <text x="518" y="340" fill="#58a6ff" font-size="9">PED N</text>
+      <text x="518" y="356" fill="#58a6ff" font-size="9">PED S</text>
+      <text x="518" y="372" fill="#58a6ff" font-size="9">PED W</text>
+      <text x="518" y="388" fill="#58a6ff" font-size="9">PED E</text>
+
+      <!-- ── LCD ── -->
+      <rect x="480" y="510" width="120" height="60" rx="6" fill="#0d3320" stroke="#48dbfb" stroke-width="1.5"/>
+      <text x="540" y="534" fill="#48dbfb" text-anchor="middle" font-size="10" font-weight="700">LCD 16×2</text>
+      <text x="540" y="548" fill="#8b949e" text-anchor="middle" font-size="8">I²C addr 0x27</text>
+      <text x="540" y="562" fill="#8b949e" text-anchor="middle" font-size="8">SDA=21 SCL=22</text>
+
+      <!-- ── Buttons ── -->
+      <rect x="480" y="590" width="120" height="60" rx="6" fill="#161b22" stroke="#ff9f43" stroke-width="1.5"/>
+      <text x="540" y="614" fill="#ff9f43" text-anchor="middle" font-size="10" font-weight="700">Buttons</text>
+      <text x="540" y="628" fill="#8b949e" text-anchor="middle" font-size="8">A=GPIO34  B=GPIO35</text>
+      <text x="540" y="642" fill="#8b949e" text-anchor="middle" font-size="8">10kΩ pull-up</text>
+
+      <!-- ── Buzzers ── -->
+      <rect x="480" y="670" width="120" height="50" rx="6" fill="#161b22" stroke="#ffd700" stroke-width="1.5"/>
+      <text x="540" y="694" fill="#ffd700" text-anchor="middle" font-size="10" font-weight="700">Buzzers</text>
+      <text x="540" y="710" fill="#8b949e" text-anchor="middle" font-size="8">GPIO27  GPIO14</text>
+
+      <!-- ── ESP32 #2 ── -->
+      <rect x="700" y="40" width="160" height="360" rx="8" fill="#161b22" stroke="#7c84ff" stroke-width="2"/>
+      <text x="780" y="62" fill="#7c84ff" text-anchor="middle" font-size="11" font-weight="700">ESP32 #2</text>
+      <text x="780" y="76" fill="#8b949e" text-anchor="middle" font-size="9">Sensor Node</text>
+      <text x="708" y="100" fill="#ff4444" font-size="9">GPIO34 ← IR NORTH</text>
+      <text x="708" y="114" fill="#ff4444" font-size="9">GPIO35 ← IR SOUTH</text>
+      <text x="708" y="128" fill="#ff4444" font-size="9">GPIO36 ← IR WEST</text>
+      <text x="708" y="142" fill="#ff4444" font-size="9">GPIO39 ← IR EAST</text>
+      <text x="708" y="166" fill="#00e576" font-size="9">GPIO25 → TRIG NORTH</text>
+      <text x="708" y="180" fill="#00e576" font-size="9">GPIO26 → TRIG SOUTH</text>
+      <text x="708" y="194" fill="#00e576" font-size="9">GPIO27 → TRIG WEST</text>
+      <text x="708" y="208" fill="#00e576" font-size="9">GPIO33 → TRIG EAST</text>
+      <text x="708" y="232" fill="#ffd700" font-size="9">GPIO18 ← ECHO N (÷)</text>
+      <text x="708" y="246" fill="#ffd700" font-size="9">GPIO19 ← ECHO S (÷)</text>
+      <text x="708" y="260" fill="#ffd700" font-size="9">GPIO21 ← ECHO W (÷)</text>
+      <text x="708" y="274" fill="#ffd700" font-size="9">GPIO22 ← ECHO E (÷)</text>
+      <text x="708" y="298" fill="#ff9f43" font-size="9">GPIO32 → Violation Buzz</text>
+      <text x="708" y="322" fill="#7c84ff" font-size="9">ESP-NOW ← Broadcast</text>
+      <text x="708" y="338" fill="#7c84ff" font-size="8">from ESP32 #1</text>
+      <text x="708" y="380" fill="#8b949e" font-size="8">Serial TX → PC monitor</text>
+
+      <!-- ── Sensors ── -->
+      <rect x="920" y="40" width="120" height="120" rx="6" fill="#161b22" stroke="#ff4444" stroke-width="1.5"/>
+      <text x="980" y="60" fill="#ff4444" text-anchor="middle" font-size="10" font-weight="700">IR Sensors ×4</text>
+      <text x="928" y="78" fill="#c9d1d9" font-size="8">VCC → 3.3V or 5V</text>
+      <text x="928" y="92" fill="#c9d1d9" font-size="8">GND → GND</text>
+      <text x="928" y="106" fill="#c9d1d9" font-size="8">OUT → GPIO 34,35,36,39</text>
+      <text x="928" y="120" fill="#8b949e" font-size="8">(active LOW on detect)</text>
+      <text x="928" y="134" fill="#8b949e" font-size="8">3.3V compatible</text>
+
+      <rect x="920" y="180" width="140" height="160" rx="6" fill="#161b22" stroke="#00e576" stroke-width="1.5"/>
+      <text x="990" y="200" fill="#00e576" text-anchor="middle" font-size="10" font-weight="700">Ultrasonic ×4</text>
+      <text x="928" y="218" fill="#c9d1d9" font-size="8">VCC → 5V</text>
+      <text x="928" y="232" fill="#c9d1d9" font-size="8">GND → GND</text>
+      <text x="928" y="246" fill="#c9d1d9" font-size="8">TRIG → GPIO (3.3V OK)</text>
+      <text x="928" y="260" fill="#ffd700" font-size="8">ECHO → Voltage Divider</text>
+      <text x="928" y="278" fill="#ffd700" font-size="9" font-weight="700">ECHO(5V)</text>
+      <text x="928" y="292" fill="#c9d1d9" font-size="8">  → 1kΩ → node</text>
+      <text x="928" y="306" fill="#c9d1d9" font-size="8">  node → 2kΩ → GND</text>
+      <text x="928" y="320" fill="#00e576" font-size="8">  node → ESP32 ECHO pin</text>
+      <text x="928" y="334" fill="#8b949e" font-size="8">Vout = 5V × 2/3 = 3.33V ✓</text>
+
+      <!-- ── ThingSpeak cloud ── -->
+      <rect x="700" y="440" width="200" height="80" rx="8" fill="#0d1f33" stroke="#58a6ff" stroke-width="1.5"/>
+      <text x="800" y="466" fill="#58a6ff" text-anchor="middle" font-size="11" font-weight="700">ThingSpeak ☁️</text>
+      <text x="800" y="482" fill="#8b949e" text-anchor="middle" font-size="8">api.thingspeak.com/update</text>
+      <text x="800" y="496" fill="#8b949e" text-anchor="middle" font-size="8">HTTP GET every 15 s</text>
+      <text x="800" y="510" fill="#8b949e" text-anchor="middle" font-size="8">fields 1-6</text>
+
+      <!-- ── Python box ── -->
+      <rect x="700" y="560" width="200" height="80" rx="8" fill="#1a1200" stroke="#ffd700" stroke-width="1.5"/>
+      <text x="800" y="584" fill="#ffd700" text-anchor="middle" font-size="11" font-weight="700">Python YOLO</text>
+      <text x="800" y="600" fill="#8b949e" text-anchor="middle" font-size="8">Ultralytics YOLOv8n</text>
+      <text x="800" y="614" fill="#8b949e" text-anchor="middle" font-size="8">OpenCV camera feed</text>
+      <text x="800" y="628" fill="#8b949e" text-anchor="middle" font-size="8">4-lane vehicle counting</text>
+
+      <!-- ── Connections ── -->
+      <!-- ESP32#1 → Chip A -->
+      <line x1="180" y1="105" x2="280" y2="92" stroke="#00e5a0" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="180" y1="119" x2="280" y2="106" stroke="#00e5a0" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="180" y1="133" x2="280" y2="120" stroke="#00e5a0" stroke-width="1.5" marker-end="url(#arr)"/>
+      <!-- ChipA QH' → ChipB SER -->
+      <line x1="350" y1="238" x2="350" y2="280" stroke="#ff9f43" stroke-width="1.5" stroke-dasharray="4,2"/>
+      <!-- ChipA outputs → LEDs -->
+      <line x1="420" y1="150" x2="480" y2="120" stroke="#ff4444" stroke-width="1" opacity="0.6"/>
+      <line x1="420" y1="200" x2="480" y2="200" stroke="#ffd700" stroke-width="1" opacity="0.6"/>
+      <!-- ChipB → LEDs -->
+      <line x1="420" y1="380" x2="480" y2="280" stroke="#00e576" stroke-width="1" opacity="0.6"/>
+      <line x1="420" y1="435" x2="480" y2="360" stroke="#58a6ff" stroke-width="1" opacity="0.6"/>
+      <!-- ESP32#1 LCD/btn/buzz -->
+      <line x1="180" y1="162" x2="480" y2="540" stroke="#48dbfb" stroke-width="1" opacity="0.5" stroke-dasharray="4,3"/>
+      <!-- ESP-NOW -->
+      <path d="M 180 308 Q 440 340 700 200" fill="none" stroke="#7c84ff" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arr2)"/>
+      <text x="440" y="335" fill="#7c84ff" font-size="9">ESP-NOW</text>
+      <!-- Python → ESP32#1 Serial -->
+      <line x1="780" y1="640" x2="100" y2="320" stroke="#ffd700" stroke-width="1.5" stroke-dasharray="5,3"/>
+      <text x="380" y="520" fill="#ffd700" font-size="9">Serial (USB)</text>
+      <!-- Python → ThingSpeak -->
+      <line x1="800" y1="560" x2="800" y2="520" stroke="#58a6ff" stroke-width="1.5" marker-end="url(#arr)"/>
+
+      <!-- ── Legend ── -->
+      <rect x="20" y="760" width="580" height="100" rx="6" fill="#0d1117" stroke="#30363d"/>
+      <text x="35" y="780" fill="#8b949e" font-size="9" font-weight="700">LEGEND</text>
+      <line x1="35" y1="795" x2="75" y2="795" stroke="#00e5a0" stroke-width="2"/>
+      <text x="80" y="799" fill="#c9d1d9" font-size="9">Control signal</text>
+      <line x1="35" y1="815" x2="75" y2="815" stroke="#7c84ff" stroke-width="2" stroke-dasharray="5,3"/>
+      <text x="80" y="819" fill="#c9d1d9" font-size="9">ESP-NOW wireless</text>
+      <line x1="35" y1="835" x2="75" y2="835" stroke="#ffd700" stroke-width="2" stroke-dasharray="5,3"/>
+      <text x="80" y="839" fill="#c9d1d9" font-size="9">USB Serial (Python↔ESP32)</text>
+      <circle cx="200" cy="795" r="5" fill="#ff4444"/>
+      <text x="210" y="799" fill="#c9d1d9" font-size="9">RED LED (330Ω in series)</text>
+      <circle cx="200" cy="815" r="5" fill="#ffd700"/>
+      <text x="210" y="819" fill="#c9d1d9" font-size="9">YELLOW LED (330Ω)</text>
+      <circle cx="200" cy="835" r="5" fill="#00e576"/>
+      <text x="210" y="839" fill="#c9d1d9" font-size="9">GREEN LED (330Ω)</text>
+      <circle cx="340" cy="795" r="5" fill="#58a6ff"/>
+      <text x="350" y="799" fill="#c9d1d9" font-size="9">PED LED (330Ω)</text>
+      <text x="350" y="819" fill="#ffd700" font-size="9">HC-SR04 ECHO needs</text>
+      <text x="350" y="834" fill="#ffd700" font-size="9">1kΩ + 2kΩ divider!</text>
+    </svg>
+  </div>
+
+  <!-- ════════════════════════════════ VOLTAGE DIVIDER ══ -->
+  <h2>6 — Ultrasonic ECHO Voltage Divider</h2>
+  <div class="card">
+    <div class="warn">HC-SR04 ECHO pin outputs 5V. ESP32 GPIO max = 3.3V. A voltage divider is REQUIRED.</div>
+    <pre>
+  HC-SR04                      ESP32 GPIO
+  ECHO (5V) ──┤ 1kΩ ├──●──┤ 2kΩ ├── GND
+                        │
+                    ESP32 ECHO pin  (≈ 3.33V max ✓)
+
+  Vout = 5V × (2kΩ / (1kΩ + 2kΩ)) = 5V × 0.667 = 3.33V</pre>
+    <p style="color:var(--muted);font-size:0.82rem;margin-top:8px">Use ¼W resistors. One divider circuit per ultrasonic sensor (4 total).</p>
+  </div>
+
+  <!-- ════════════════════════════════ THINGSPEAK ══ -->
+  <h2>7 — ThingSpeak Field Mapping</h2>
+  <div class="tbl-wrap">
+    <table>
+      <tr><th>Field</th><th>Data</th><th>Source</th><th>Notes</th></tr>
+      <tr><td>field1</td><td>Total Vehicle Count</td><td>sum(counts)</td><td>Sum of all 4 lanes</td></tr>
+      <tr><td>field2</td><td>NORTH Lane Count</td><td>counts[0]</td><td>Top-left quadrant</td></tr>
+      <tr><td>field3</td><td>SOUTH Lane Count</td><td>counts[1]</td><td>Bottom-right quadrant</td></tr>
+      <tr><td>field4</td><td>WEST Lane Count</td><td>counts[2]</td><td>Bottom-left quadrant</td></tr>
+      <tr><td>field5</td><td>EAST Lane Count</td><td>counts[3]</td><td>Top-right quadrant</td></tr>
+      <tr><td>field6</td><td>Peak Traffic Lane</td><td>argmax(counts)</td><td>0=N, 1=S, 2=W, 3=E, -1=none</td></tr>
+    </table>
+  </div>
+  <div class="note">Upload interval = 15 seconds minimum (ThingSpeak free tier limit). Python uses a daemon thread so the YOLO loop is never blocked.</div>
+
+  <!-- ════════════════════════════════ GREEN TIME FORMULA ══ -->
+  <h2>8 — Adaptive Green Time Formula</h2>
+  <div class="card">
+    <pre>
+  Green Time = BASE_GREEN + vehicle_count × TIMING_FACTOR
+
+  BASE_GREEN    = 15 s
+  TIMING_FACTOR =  5 s/vehicle
+  MIN_GREEN     = 10 s  (spec constraint)
+  MAX_GREEN     = 60 s  (spec constraint)
+
+  Examples:
+    0 vehicles  →  max(10, 15 + 0×5) =  15 s
+    1 vehicle   →  max(10, 15 + 1×5) =  20 s
+    5 vehicles  →  max(10, 15 + 5×5) =  40 s
+    9 vehicles  →  min(60, 15 + 9×5) =  60 s</pre>
+  </div>
+
+  <!-- ════════════════════════════════ SERIAL PROTOCOL ══ -->
+  <h2>9 — Serial Protocol Reference</h2>
+  <div class="tbl-wrap">
+    <table>
+      <tr><th>Direction</th><th>Command</th><th>Example</th><th>Action</th></tr>
+      <tr>
+        <td>Python → ESP32 #1</td>
+        <td>SET_GREEN &lt;lane&gt; &lt;sec&gt;</td>
+        <td>SET_GREEN 0 25</td>
+        <td>NORTH green for 25 s (yellow transition first if switching)</td>
+      </tr>
+      <tr>
+        <td>Python → ESP32 #1</td>
+        <td>PED_STOP &lt;lane&gt;</td>
+        <td>PED_STOP 2</td>
+        <td>All RED + PED LEDs ON + buzzers for WEST pedestrian</td>
+      </tr>
+      <tr>
+        <td>Python → ESP32 #1</td>
+        <td>MANUAL_RED_ALL</td>
+        <td>MANUAL_RED_ALL</td>
+        <td>Immediately all RED, cancel any active phase</td>
+      </tr>
+      <tr>
+        <td>ESP32 #1 → Python</td>
+        <td>ACK: &lt;cmd&gt;</td>
+        <td>ACK: SET_GREEN 0 25</td>
+        <td>Confirmation echo</td>
+      </tr>
+      <tr>
+        <td>ESP32 #1 → Python</td>
+        <td>BTN_A PRESSED</td>
+        <td>—</td>
+        <td>Force next phase cycle</td>
+      </tr>
+      <tr>
+        <td>ESP32 #1 → Python</td>
+        <td>BTN_B PRESSED</td>
+        <td>—</td>
+        <td>Force ALL RED</td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- ════════════════════════════════ INSTALL / RUN ══ -->
+  <h2>10 — Setup &amp; Installation</h2>
+  <div class="two-col">
+    <div class="card">
+      <h3>Python</h3>
+      <pre>pip install ultralytics opencv-python pyserial requests numpy
+
+# Simulation (no ESP32):
+python traffic_controller.py --no-serial
+
+# With ESP32 auto-detect:
+python traffic_controller.py
+
+# Custom camera + port:
+python traffic_controller.py --camera 0 --port COM3
+
+# Lower confidence for toy cars:
+python traffic_controller.py --conf 0.20</pre>
+    </div>
+    <div class="card">
+      <h3>Arduino IDE</h3>
+      <pre>Board: ESP32 Dev Module
+Upload Speed: 921600
+Flash: 4MB
+
+Libraries to install:
+  LiquidCrystal_I2C (Frank de Brabander)
+  esp_now.h  — built-in with esp32 core
+  WiFi.h     — built-in with esp32 core
+
+ESP32 core: espressif/arduino-esp32 v2.x</pre>
+    </div>
+  </div>
+
+  <div class="note">
+    <strong>Camera tip:</strong> Mount the camera directly above the intersection looking straight down. The frame is split into 4 equal quadrants: top-left=NORTH, top-right=EAST, bottom-left=WEST, bottom-right=SOUTH. Press <strong>D</strong> in the Python window to see all raw YOLO class IDs for debugging.
+  </div>
+
+</div>
+</body>
+</html>
