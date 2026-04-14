@@ -74,12 +74,8 @@ void shiftWrite16(uint16_t data) {
 // ALL RED      = 0x000F  (bits 0-3)
 // NORTH GREEN  = 0x010E  (bit 8 + bits 1,2,3)
 // SOUTH GREEN  = 0x020D  (bit 9 + bits 0,2,3)
-Hardware Pin Mapping
-ESP32 #1 — Traffic Light Controller
-GPIO	Direction	Connected To	Notes
-23	OUT	74HC595 SER	Chip A serial data input
-18	OUT	74HC595 SRCLK	Shared to both chips
-19	OUT	74HC5
+
+
 Technologies & Dependencies
 
 Python stack
